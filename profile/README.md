@@ -18,21 +18,21 @@ We build Lucasia, one app to run your business. Lucasia Studio designs, builds a
 ## Last 30 days
 
 <!--START_SECTION:stats-->
-<!--stats-data {"prs":1050,"lines":1556576,"tokens":27259053826,"languages":[{"name":"TypeScript","pct":73.4},{"name":"HTML","pct":10.4},{"name":"JavaScript","pct":7.4},{"name":"PLpgSQL","pct":3.3},{"name":"CSS","pct":2.2},{"name":"Shell","pct":1.9}],"updated":"5 Dec 2026"} -->
+<!--stats-data {"prs":1102,"lines":1592173,"tokens":29301257797,"languages":[{"name":"TypeScript","pct":73.3},{"name":"HTML","pct":10.3},{"name":"JavaScript","pct":7.7},{"name":"PLpgSQL","pct":3.3},{"name":"CSS","pct":2.2},{"name":"Shell","pct":1.9}],"updated":"6 Dec 2026"} -->
 <p align="center">
-  <img alt="PRs merged: 1,050" src="https://img.shields.io/badge/PRs_merged-1%2C050-0b5cad?style=for-the-badge">
+  <img alt="PRs merged: 1,102" src="https://img.shields.io/badge/PRs_merged-1%2C102-0b5cad?style=for-the-badge">
   <img alt="Lines changed: 1.6M" src="https://img.shields.io/badge/Lines_changed-1.6M-0b5cad?style=for-the-badge">
-  <img alt="AI tokens: 27.3B" src="https://img.shields.io/badge/AI_tokens-27.3B-0b5cad?style=for-the-badge">
+  <img alt="AI tokens: 29.3B" src="https://img.shields.io/badge/AI_tokens-29.3B-0b5cad?style=for-the-badge">
 </p>
 <p align="center">
-  <img alt="TypeScript: 73.4%" src="https://img.shields.io/badge/TypeScript-73.4%25-30363d?style=flat-square">
-  <img alt="HTML: 10.4%" src="https://img.shields.io/badge/HTML-10.4%25-30363d?style=flat-square">
-  <img alt="JavaScript: 7.4%" src="https://img.shields.io/badge/JavaScript-7.4%25-30363d?style=flat-square">
+  <img alt="TypeScript: 73.3%" src="https://img.shields.io/badge/TypeScript-73.3%25-30363d?style=flat-square">
+  <img alt="HTML: 10.3%" src="https://img.shields.io/badge/HTML-10.3%25-30363d?style=flat-square">
+  <img alt="JavaScript: 7.7%" src="https://img.shields.io/badge/JavaScript-7.7%25-30363d?style=flat-square">
   <img alt="PLpgSQL: 3.3%" src="https://img.shields.io/badge/PLpgSQL-3.3%25-30363d?style=flat-square">
   <img alt="CSS: 2.2%" src="https://img.shields.io/badge/CSS-2.2%25-30363d?style=flat-square">
   <img alt="Shell: 1.9%" src="https://img.shields.io/badge/Shell-1.9%25-30363d?style=flat-square">
 </p>
-<p align="center"><sub>Last 30 days, updated 5 Dec 2026 (UK). Totals only, client work excluded.</sub></p>
+<p align="center"><sub>Last 30 days, updated 6 Dec 2026 (UK). Totals only, client work excluded.</sub></p>
 <!--END_SECTION:stats-->
 
 ## Products
