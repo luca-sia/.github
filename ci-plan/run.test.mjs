@@ -151,7 +151,8 @@ test('the reusable workflow calls the versioned module and exposes the plan outp
 	assert.match(workflow, /^on:\n\s+workflow_call:/m)
 	for (const input of ['map', 'plan-ref', 'version']) assert.match(workflow, new RegExp(`\\n\\s+${input}:`))
 	for (const output of ['plan', 'full', 'jobs', 'matrices', 'pages', 'messages', 'packages', 'cloud', 'checks', 'workspaces', 'typecheck', 'test', 'build', 'accounts', 'one_db', 'rls', 'a11y', 'qa_pages', 'i18n']) {
-		assert.match(workflow, new RegExp(`\\n\\s+${output}:\\n(?:\\s+description:.*\\n)?\\s+value: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}`))
+		assert.match(workflow, new RegExp(`\\n\\s+${output}:\\n(?:\\s+description:.*\\n)?\\s+value: \\$\\{\\{ jobs\\.plan\\.outputs\\.${output} \\}\\}`))
+		assert.match(workflow, new RegExp(`\\n      ${output}: \\$\\{\\{ steps\\.plan\\.outputs\\.${output} \\}\\}`))
 	}
 	assert.match(workflow, /uses: actions\/checkout@[0-9a-f]{40} # v\d+\.\d+\.\d+/)
 	assert.match(workflow, /repository: luca-sia\/\.github/)

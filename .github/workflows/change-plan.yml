@@ -22,48 +22,48 @@ on:
     outputs:
       plan:
         description: The full plan as JSON
-        value: ${{ steps.plan.outputs.plan }}
+        value: ${{ jobs.plan.outputs.plan }}
       full:
         description: Whether this run is full validation
-        value: ${{ steps.plan.outputs.full }}
+        value: ${{ jobs.plan.outputs.full }}
       jobs:
         description: Job ids the plan selected
-        value: ${{ steps.plan.outputs.jobs }}
+        value: ${{ jobs.plan.outputs.jobs }}
       matrices:
         description: Matrices keyed by job id
-        value: ${{ steps.plan.outputs.matrices }}
+        value: ${{ jobs.plan.outputs.matrices }}
       pages:
         description: Pages keyed by page mapping
-        value: ${{ steps.plan.outputs.pages }}
+        value: ${{ jobs.plan.outputs.pages }}
       messages:
         description: Changed messages keyed by message mapping
-        value: ${{ steps.plan.outputs.messages }}
+        value: ${{ jobs.plan.outputs.messages }}
       packages:
-        value: ${{ steps.plan.outputs.packages }}
+        value: ${{ jobs.plan.outputs.packages }}
       cloud:
-        value: ${{ steps.plan.outputs.cloud }}
+        value: ${{ jobs.plan.outputs.cloud }}
       checks:
-        value: ${{ steps.plan.outputs.checks }}
+        value: ${{ jobs.plan.outputs.checks }}
       workspaces:
-        value: ${{ steps.plan.outputs.workspaces }}
+        value: ${{ jobs.plan.outputs.workspaces }}
       typecheck:
-        value: ${{ steps.plan.outputs.typecheck }}
+        value: ${{ jobs.plan.outputs.typecheck }}
       test:
-        value: ${{ steps.plan.outputs.test }}
+        value: ${{ jobs.plan.outputs.test }}
       build:
-        value: ${{ steps.plan.outputs.build }}
+        value: ${{ jobs.plan.outputs.build }}
       accounts:
-        value: ${{ steps.plan.outputs.accounts }}
+        value: ${{ jobs.plan.outputs.accounts }}
       one_db:
-        value: ${{ steps.plan.outputs.one_db }}
+        value: ${{ jobs.plan.outputs.one_db }}
       rls:
-        value: ${{ steps.plan.outputs.rls }}
+        value: ${{ jobs.plan.outputs.rls }}
       a11y:
-        value: ${{ steps.plan.outputs.a11y }}
+        value: ${{ jobs.plan.outputs.a11y }}
       qa_pages:
-        value: ${{ steps.plan.outputs.qa_pages }}
+        value: ${{ jobs.plan.outputs.qa_pages }}
       i18n:
-        value: ${{ steps.plan.outputs.i18n }}
+        value: ${{ jobs.plan.outputs.i18n }}
 
 permissions:
   contents: read
@@ -73,6 +73,26 @@ jobs:
     name: plan
     runs-on: [self-hosted, lucasia-ci]
     timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      full: ${{ steps.plan.outputs.full }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      matrices: ${{ steps.plan.outputs.matrices }}
+      pages: ${{ steps.plan.outputs.pages }}
+      messages: ${{ steps.plan.outputs.messages }}
+      packages: ${{ steps.plan.outputs.packages }}
+      cloud: ${{ steps.plan.outputs.cloud }}
+      checks: ${{ steps.plan.outputs.checks }}
+      workspaces: ${{ steps.plan.outputs.workspaces }}
+      typecheck: ${{ steps.plan.outputs.typecheck }}
+      test: ${{ steps.plan.outputs.test }}
+      build: ${{ steps.plan.outputs.build }}
+      accounts: ${{ steps.plan.outputs.accounts }}
+      one_db: ${{ steps.plan.outputs.one_db }}
+      rls: ${{ steps.plan.outputs.rls }}
+      a11y: ${{ steps.plan.outputs.a11y }}
+      qa_pages: ${{ steps.plan.outputs.qa_pages }}
+      i18n: ${{ steps.plan.outputs.i18n }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
