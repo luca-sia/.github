@@ -1,0 +1,101 @@
+name: Change plan
+
+# One reusable change plan for every Lucasia repository. A caller passes its
+# map file and gets the exact jobs, matrices, pages and messages its change
+# needs. The plan module is versioned and served through last, current and next
+# pointers in ci-plan/versions.json.
+on:
+  workflow_call:
+    inputs:
+      map:
+        description: Repository relative path to the change plan map
+        type: string
+        default: '.github/ci-map.json'
+      plan-ref:
+        description: Commit of luca-sia/.github to run the plan module from
+        type: string
+        required: true
+      version:
+        description: Plan module pointer (last, current, next) or exact version
+        type: string
+        default: current
+    outputs:
+      plan:
+        description: The full plan as JSON
+        value: ${{ steps.plan.outputs.plan }}
+      full:
+        description: Whether this run is full validation
+        value: ${{ steps.plan.outputs.full }}
+      jobs:
+        description: Job ids the plan selected
+        value: ${{ steps.plan.outputs.jobs }}
+      matrices:
+        description: Matrices keyed by job id
+        value: ${{ steps.plan.outputs.matrices }}
+      pages:
+        description: Pages keyed by page mapping
+        value: ${{ steps.plan.outputs.pages }}
+      messages:
+        description: Changed messages keyed by message mapping
+        value: ${{ steps.plan.outputs.messages }}
+      packages:
+        value: ${{ steps.plan.outputs.packages }}
+      cloud:
+        value: ${{ steps.plan.outputs.cloud }}
+      checks:
+        value: ${{ steps.plan.outputs.checks }}
+      workspaces:
+        value: ${{ steps.plan.outputs.workspaces }}
+      typecheck:
+        value: ${{ steps.plan.outputs.typecheck }}
+      test:
+        value: ${{ steps.plan.outputs.test }}
+      build:
+        value: ${{ steps.plan.outputs.build }}
+      accounts:
+        value: ${{ steps.plan.outputs.accounts }}
+      one_db:
+        value: ${{ steps.plan.outputs.one_db }}
+      rls:
+        value: ${{ steps.plan.outputs.rls }}
+      a11y:
+        value: ${{ steps.plan.outputs.a11y }}
+      qa_pages:
+        value: ${{ steps.plan.outputs.qa_pages }}
+      i18n:
+        value: ${{ steps.plan.outputs.i18n }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: plan
+    runs-on: [self-hosted, lucasia-ci]
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          clean: true
+          fetch-depth: 0
+      - name: Checkout the shared plan
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: luca-sia/.github
+          ref: ${{ inputs.plan-ref }}
+          path: .ci-plan-tools
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Plan changed checks
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: node .ci-plan-tools/ci-plan/run.mjs --root "$GITHUB_WORKSPACE" --map "${{ inputs.map }}" --version "${{ inputs.version }}"
