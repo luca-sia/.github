@@ -205,9 +205,8 @@ export function createPlan(map, owners, paths, eventName) {
 			if (entry.imports.some((target) => affected.has(target))) affected.add(entry.id)
 		}
 	} while (affected.size !== size)
-	for (const entry of normalized) {
-		if (entry.reads.some((target) => affected.has(target))) affected.add(entry.id)
-	}
+	const readers = normalized.filter((entry) => entry.reads.some((target) => affected.has(target))).map((entry) => entry.id)
+	for (const id of readers) affected.add(id)
 	const ownerList = [...affected].sort()
 	const coverage = [...new Set([...ownerList, ...always])].sort()
 

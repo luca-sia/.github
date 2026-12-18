@@ -21,6 +21,7 @@ const owners = [
 	owner('lib', { paths: ['packages/lib/'], scripts: { test: 'vitest' } }),
 	owner('app', { paths: ['apps/app/'], imports: ['lib'], scripts: { typecheck: 'tsc', test: 'vitest' } }),
 	owner('reader', { paths: ['packages/reader/'], reads: ['lib'] }),
+	owner('reader2', { paths: ['packages/reader2/'], reads: ['reader'] }),
 	owner('top', { paths: ['apps/top/'], imports: ['reader'] }),
 	owner('tools-shell', { paths: ['tools/'], scripts: {} }),
 	owner('web', { paths: ['apps/web/'], deps: ['forms'], scripts: { build: 'build' } }),
@@ -97,6 +98,7 @@ test('a changed package selects its importers, with non-propagating readers last
 	assert.deepEqual(result.owners, ['app', 'lib', 'reader'])
 	assert.deepEqual(result.outputs.affected, ['app', 'lib', 'reader'])
 	assert.ok(!result.owners.includes('top'))
+	assert.ok(!result.owners.includes('reader2'))
 	assert.ok(!result.owners.includes('packages/other'))
 	assert.deepEqual(result.outputs.workspaces, ['app', 'lib', 'reader', 'tools-shell'])
 	assert.deepEqual(result.outputs.checks, ['app', 'lib', 'tools-shell'])
