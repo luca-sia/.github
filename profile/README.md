@@ -18,21 +18,21 @@ We build Lucasia, one app to run your business. Lucasia Studio designs, builds a
 ## Last 30 days
 
 <!--START_SECTION:stats-->
-<!--stats-data {"prs":1763,"lines":1824245,"tokens":49864679658,"languages":[{"name":"TypeScript","pct":70.4},{"name":"JavaScript","pct":10.3},{"name":"HTML","pct":9.3},{"name":"Shell","pct":3.4},{"name":"PLpgSQL","pct":3.1},{"name":"CSS","pct":2}],"updated":"19 Dec 2026"} -->
+<!--stats-data {"prs":1815,"lines":1842058,"tokens":50158863603,"languages":[{"name":"TypeScript","pct":70.3},{"name":"JavaScript","pct":10.4},{"name":"HTML","pct":9.2},{"name":"Shell","pct":3.4},{"name":"PLpgSQL","pct":3},{"name":"CSS","pct":2}],"updated":"20 Dec 2026"} -->
 <p align="center">
-  <img alt="PRs merged: 1,763" src="https://img.shields.io/badge/PRs_merged-1%2C763-0b5cad?style=for-the-badge">
+  <img alt="PRs merged: 1,815" src="https://img.shields.io/badge/PRs_merged-1%2C815-0b5cad?style=for-the-badge">
   <img alt="Lines changed: 1.8M" src="https://img.shields.io/badge/Lines_changed-1.8M-0b5cad?style=for-the-badge">
-  <img alt="AI tokens: 49.9B" src="https://img.shields.io/badge/AI_tokens-49.9B-0b5cad?style=for-the-badge">
+  <img alt="AI tokens: 50.2B" src="https://img.shields.io/badge/AI_tokens-50.2B-0b5cad?style=for-the-badge">
 </p>
 <p align="center">
-  <img alt="TypeScript: 70.4%" src="https://img.shields.io/badge/TypeScript-70.4%25-30363d?style=flat-square">
-  <img alt="JavaScript: 10.3%" src="https://img.shields.io/badge/JavaScript-10.3%25-30363d?style=flat-square">
-  <img alt="HTML: 9.3%" src="https://img.shields.io/badge/HTML-9.3%25-30363d?style=flat-square">
+  <img alt="TypeScript: 70.3%" src="https://img.shields.io/badge/TypeScript-70.3%25-30363d?style=flat-square">
+  <img alt="JavaScript: 10.4%" src="https://img.shields.io/badge/JavaScript-10.4%25-30363d?style=flat-square">
+  <img alt="HTML: 9.2%" src="https://img.shields.io/badge/HTML-9.2%25-30363d?style=flat-square">
   <img alt="Shell: 3.4%" src="https://img.shields.io/badge/Shell-3.4%25-30363d?style=flat-square">
-  <img alt="PLpgSQL: 3.1%" src="https://img.shields.io/badge/PLpgSQL-3.1%25-30363d?style=flat-square">
+  <img alt="PLpgSQL: 3%" src="https://img.shields.io/badge/PLpgSQL-3%25-30363d?style=flat-square">
   <img alt="CSS: 2%" src="https://img.shields.io/badge/CSS-2%25-30363d?style=flat-square">
 </p>
-<p align="center"><sub>Last 30 days, updated 19 Dec 2026 (UK). Totals only, client work excluded.</sub></p>
+<p align="center"><sub>Last 30 days, updated 20 Dec 2026 (UK). Totals only, client work excluded.</sub></p>
 <!--END_SECTION:stats-->
 
 ## Products
