@@ -15,7 +15,7 @@ semgrep_version=1.185.0
 fetch() {
   local tmp
   tmp="$(mktemp -d)"
-  curl -fsSL -o "$tmp/pkg.tgz" "$1"
+  curl -fsSL --retry 2 --retry-all-errors --retry-delay 2 --connect-timeout 15 -o "$tmp/pkg.tgz" "$1"
   echo "$2  $tmp/pkg.tgz" | shasum -a 256 -c - >/dev/null
   tar -xzf "$tmp/pkg.tgz" -C "$tmp"
   install -m 755 "$(find "$tmp" -name "$3" -type f | head -n 1)" "$4"
