@@ -118,4 +118,6 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
-        run: node .ci-plan-tools/ci-plan/run.mjs --root "$GITHUB_WORKSPACE" --map "${{ inputs.map }}" --version "${{ inputs.version }}"
+          PLAN_MAP: ${{ inputs.map }}
+          PLAN_VERSION: ${{ inputs.version }}
+        run: node .ci-plan-tools/ci-plan/run.mjs --root "$GITHUB_WORKSPACE" --map "$PLAN_MAP" --version "$PLAN_VERSION"

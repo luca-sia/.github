@@ -19,4 +19,12 @@ jobs:
       plan-ref: <commit>
 ```
 
-The plan output has `full`, `owners`, `jobs`, `matrices`, `pages`, `messages` and the repository outputs named in the map. A job that the plan did not select is skipped before it asks for a runner, and the repository verdict job treats a skipped job as passed.
+The plan output has `full`, `owners`, `jobs`, `matrices`, `pages`, `messages` and the repository outputs named in the map. A map output cannot replace `plan`, `full`, `changed`, `owners`, `jobs`, `matrices`, `pages` or `messages`. A diff that cannot be read always means full validation.
+
+A caller can gate a job or step on a selected job id without a map output:
+
+```yaml
+if: contains(fromJSON(needs.plan.outputs.jobs), 'x')
+```
+
+A job that the plan did not select is skipped before it asks for a runner, and the repository verdict job treats a skipped job as passed.

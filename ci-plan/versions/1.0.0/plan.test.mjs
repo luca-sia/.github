@@ -150,6 +150,7 @@ test('an unreadable or empty diff follows the map fullWhen rules', () => {
 	assert.deepEqual(plan([]).outputs.checks, ['tools-shell'])
 	const strict = { ...map, fullWhen: { ...map.fullWhen, emptyPaths: true } }
 	assert.equal(plan([], 'pull_request', strict).full, true)
+	assert.equal(plan(null, 'pull_request', { ...map, fullWhen: { missingPaths: false } }).full, true)
 })
 
 test('every event outside affectedEvents is full validation', () => {

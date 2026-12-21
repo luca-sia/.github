@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
@@ -45,6 +45,36 @@ test('an empty or unknown version pointer fails closed', () => {
 		}
 	} finally {
 		rmSync(empty, { recursive: true, force: true })
+	}
+})
+
+test('the CLI runs the plan module the version pointer names', () => {
+	const tools = realpathSync(mkdtempSync(join(tmpdir(), 'ci-plan-pointer-')))
+	try {
+		copyFileSync(join(here, 'run.mjs'), join(tools, 'run.mjs'))
+		writeFileSync(join(tools, 'versions.json'), JSON.stringify({ last: null, current: '1.0.0', next: '2.0.0' }))
+		writeFileSync(join(tools, 'map.json'), '{}')
+		for (const version of ['1.0.0', '2.0.0']) {
+			mkdirSync(join(tools, 'versions', version), { recursive: true })
+			writeFileSync(join(tools, 'versions', version, 'plan.mjs'), `
+				export const readOwners = () => ['one']
+				export const changedPaths = () => null
+				export const createPlan = () => ({ full: true, owners: [], jobs: ['from-${version}'], outputs: { jobs: 'taken', pages: 'taken' }, pages: {} })
+			`)
+		}
+		for (const [pointer, version] of [['current', '1.0.0'], ['next', '2.0.0']]) {
+			const output = join(tools, `output-${pointer}`)
+			const run = spawnSync(process.execPath, [join(tools, 'run.mjs'), '--root', tools, '--map', 'map.json', '--version', pointer], {
+				encoding: 'utf8',
+				env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: '' },
+			})
+			assert.equal(run.status, 0, run.stderr)
+			const text = readFileSync(output, 'utf8')
+			assert.ok(text.includes(`jobs=["from-${version}"]\n`), text)
+			assert.ok(text.includes('pages={}\n'), text)
+		}
+	} finally {
+		rmSync(tools, { recursive: true, force: true })
 	}
 })
 
@@ -104,7 +134,7 @@ test('the CLI reads the map, writes GitHub outputs and scopes a pull request', (
 		assert.equal(JSON.parse(values.full), false)
 		assert.deepEqual(JSON.parse(values.workspaces), ['@test/app', '@test/lib'])
 		assert.equal(JSON.parse(values.test), true)
-		assert.deepEqual(JSON.parse(values.pages), ['/about'])
+		assert.deepEqual(JSON.parse(values.pages), { web: ['/about'] })
 		assert.deepEqual(JSON.parse(values.jobs), ['pages', 'test'])
 		assert.deepEqual(JSON.parse(values.matrices), { test: { shard: [1, 2] } })
 		const plan = JSON.parse(values.plan)
@@ -159,8 +189,10 @@ test('the reusable workflow calls the versioned module and exposes the plan outp
 	assert.match(workflow, /ref: \$\{\{ inputs\.plan-ref \}\}/)
 	assert.match(workflow, /path: \.ci-plan-tools/)
 	assert.match(workflow, /run\.mjs --root/)
-	assert.match(workflow, /--map "\$\{\{ inputs\.map \}\}"/)
-	assert.match(workflow, /--version "\$\{\{ inputs\.version \}\}"/)
+	assert.match(workflow, /PLAN_MAP: \$\{\{ inputs\.map \}\}/)
+	assert.match(workflow, /PLAN_VERSION: \$\{\{ inputs\.version \}\}/)
+	assert.match(workflow, /--map "\$PLAN_MAP" --version "\$PLAN_VERSION"/)
+	assert.doesNotMatch(workflow, /run:.*\$\{\{ inputs\./)
 	assert.match(workflow, /runs-on: \[self-hosted, lucasia-ci\]/)
 	assert.doesNotMatch(workflow, /(?:^|\s)cache:\s*(?:npm|pnpm|yarn)/)
 })

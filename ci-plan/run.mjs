@@ -3,7 +3,6 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { changedPaths, createPlan, readOwners } from './versions/1.0.0/plan.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -33,6 +32,8 @@ export async function main(args = process.argv.slice(2)) {
 	const mapPath = resolve(root, flag(args, '--map', '.github/ci-map.json'))
 	const pointer = flag(args, '--version', 'current')
 	const map = JSON.parse(readFileSync(mapPath, 'utf8'))
+	const { version, file } = resolveVersion(HERE, pointer)
+	const { changedPaths, createPlan, readOwners } = await import(pathToFileURL(file).href)
 	const owners = readOwners(root, map)
 	if (owners.length === 0) throw new Error('The map names no packages')
 	const eventName = process.env.GITHUB_EVENT_NAME ?? process.env.EVENT_NAME
@@ -45,9 +46,10 @@ export async function main(args = process.argv.slice(2)) {
 	} catch {
 		paths = null
 	}
-	const { version } = resolveVersion(HERE, pointer)
 	const result = createPlan(map, owners, paths, eventName)
 	const outputs = {
+		// Map outputs come first so they cannot replace the documented ones.
+		...result.outputs,
 		plan: result,
 		full: result.full,
 		changed: result.changed,
@@ -56,7 +58,6 @@ export async function main(args = process.argv.slice(2)) {
 		matrices: result.matrices,
 		pages: result.pages,
 		messages: result.messages,
-		...result.outputs,
 	}
 	if (process.env.GITHUB_OUTPUT) {
 		appendFileSync(
