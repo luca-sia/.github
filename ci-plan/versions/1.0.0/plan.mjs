@@ -176,7 +176,7 @@ export function createPlan(map, owners, paths, eventName) {
 	}
 	const affectedEvents = map.affectedEvents ?? ['pull_request', 'push']
 	let full = !affectedEvents.includes(eventName)
-	if (!full && paths === null && map.fullWhen?.missingPaths !== false) full = true
+	if (!full && paths === null) full = true
 	if (!full && Array.isArray(paths) && paths.length === 0 && map.fullWhen?.emptyPaths === true) full = true
 	if (!full && Array.isArray(paths)) {
 		if (paths.some((path) => (map.shared?.paths ?? []).some((pattern) => matchPattern(pattern, path)))) full = true
