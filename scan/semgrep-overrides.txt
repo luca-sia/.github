@@ -1,0 +1,4 @@
+# semgrep 1.185.0 (and 1.190.0, the latest) declare wcmatch~=8.3, but wcmatch before 13.0 has the
+# polynomial time ReDoS advisories (Dependabot alerts 8 and 9). Semgrep CE runs the same with 13.0
+# (checked with an --include/--exclude scan on 1.185.0). Drop this file once semgrep allows wcmatch 13.
+wcmatch==13.0

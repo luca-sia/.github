@@ -44,7 +44,7 @@ if [ "$which" != gitleaks ] && ! "$dir/venv/bin/semgrep" --version 2>/dev/null |
   fetch "https://github.com/astral-sh/uv/releases/download/$uv_version/uv-$asset.tar.gz" "$sum" uv "$dir/bin/uv"
   rm -rf "$dir/venv"
   "$dir/bin/uv" venv --quiet "$dir/venv"
-  # Hash locked: scan/semgrep-requirements.txt (uv pip compile --universal --generate-hashes).
-  "$dir/bin/uv" pip install --quiet --require-hashes --python "$dir/venv/bin/python" -r "$(dirname "$0")/semgrep-requirements.txt"
+  # Hash locked and complete: scan/semgrep-requirements.txt (uv pip compile --universal --generate-hashes --override semgrep-overrides.txt). --no-deps keeps uv from re-resolving it, which semgrep metadata (wcmatch~=8.3) would refuse.
+  "$dir/bin/uv" pip install --quiet --require-hashes --no-deps --python "$dir/venv/bin/python" -r "$(dirname "$0")/semgrep-requirements.txt"
 fi
 [ "$which" = gitleaks ] || ln -sf "$dir/venv/bin/semgrep" "$dir/bin/semgrep"
