@@ -12,7 +12,7 @@
  * repository variable FLOW_ENFORCE is on.
  */
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs'
+import { appendFileSync, existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const TICKET = /^(LV-\d+)\b/
@@ -287,17 +287,31 @@ export async function check(number, { gh, config, modules, sources = new Map() }
 	if (!pr.labels.some((l) => l.name === 'keep-copy')) problems.push(...newCopies(files, sources))
 	const tags = []
 	for (const component of componentsOf(paths, config, modules).keys()) {
-		const refs = (await gh.list(`/git/matching-refs/tags/${ref(component)}-v`)) ?? []
+		const refs = (await gh.call('GET', `/git/matching-refs/tags/${ref(component)}-v`)) ?? []
 		tags.push(...refs.map((r) => r.ref.slice('refs/tags/'.length)))
 	}
 	const current = pr.labels.map((l) => l.name)
 	const wanted = tagLabels(paths, { config, modules, tags, labels: current })
-	for (const label of current.filter((l) => TAG_PREFIXES.some((p) => l.startsWith(p)) && !wanted.includes(l))) {
-		await gh.call('DELETE', `/issues/${number}/labels/${encodeURIComponent(label)}`)
+	try {
+		for (const label of current.filter((l) => TAG_PREFIXES.some((p) => l.startsWith(p)) && !wanted.includes(l))) {
+			await gh.call('DELETE', `/issues/${number}/labels/${encodeURIComponent(label)}`)
+		}
+		const missing = wanted.filter((l) => !current.includes(l))
+		if (missing.length) await gh.call('POST', `/issues/${number}/labels`, { labels: missing })
+	} catch (error) {
+		// A pull request from a fork has a read only token. Its findings still count.
+		console.log(`::warning::The labels could not be set: ${error.message}`)
 	}
-	const missing = wanted.filter((l) => !current.includes(l))
-	if (missing.length) await gh.call('POST', `/issues/${number}/labels`, { labels: missing })
 	return { problems, labels: wanted }
+}
+
+/** True when the branch is not long lived, protected or used by an open pull request. */
+async function isFree(gh, branch, config) {
+	if (isKept(branch, config)) return false
+	const asHead = await gh.list(`/pulls?state=open&head=${encodeURIComponent(`${gh.owner}:${branch}`)}`)
+	const asBase = await gh.list(`/pulls?state=open&base=${encodeURIComponent(branch)}`)
+	if (asHead.length || asBase.length) return false
+	return !(await gh.call('GET', `/branches/${ref(branch)}`))?.protected
 }
 
 /**
@@ -307,19 +321,16 @@ export async function check(number, { gh, config, modules, sources = new Map() }
 export async function closed(pr, { gh, config, defaultBranch, remove = removeBranch, spent = transferSpent }) {
 	const done = []
 	const branch = pr.head.ref
-	if (pr.head.repo?.full_name !== pr.base.repo.full_name || branch === defaultBranch || isKept(branch, config)) return done
+	if (pr.head.repo?.full_name !== pr.base.repo.full_name || branch === defaultBranch) return done
 	if (pr.labels.some((l) => l.name === 'keep-branch')) return done
-	const asHead = await gh.list(`/pulls?state=open&head=${encodeURIComponent(`${gh.owner}:${branch}`)}`)
-	const asBase = await gh.list(`/pulls?state=open&base=${encodeURIComponent(branch)}`)
-	if (asHead.length || asBase.length) return done
+	if (!(await isFree(gh, branch, config))) return done
 	const earlier = await gh.list(`/pulls?state=closed&head=${encodeURIComponent(`${gh.owner}:${branch}`)}`)
 	if (earlier.some((p) => p.head.sha === pr.head.sha && p.labels.some((l) => l.name === 'keep-branch'))) return done
-	if ((await gh.call('GET', `/branches/${ref(branch)}`))?.protected) return done
 	// A branch that moved after the close holds work the pull request never had.
 	if ((await branchSha(gh, branch)) === pr.head.sha && remove(branch, pr.head.sha)) done.push(branch)
 	const transfer = `${branch}${TRANSFER}`
 	const unsigned = await branchSha(gh, transfer)
-	if (unsigned && spent(pr.head.sha, unsigned) && remove(transfer, unsigned)) done.push(transfer)
+	if (unsigned && (await isFree(gh, transfer, config)) && spent(pr.head.sha, unsigned) && remove(transfer, unsigned)) done.push(transfer)
 	return done
 }
 
@@ -384,6 +395,8 @@ function git(args) {
 /** One annotated tag per component that changed since its last one. */
 export async function releaseTags({ gh, config, run = git, push = true }) {
 	if (run(['rev-parse', '--is-shallow-repository']) === 'true') throw new Error('Version tags need the full history (fetch-depth 0).')
+	// A module map can span folders, so such a repository releases its modules itself.
+	if (config.modulesFile) return []
 	const tags = run(['tag', '--list']).split('\n').filter(Boolean)
 	const all = run(['ls-files']).split('\n').filter(Boolean)
 	const made = []
@@ -413,7 +426,7 @@ export async function releaseTags({ gh, config, run = git, push = true }) {
 function readSources() {
 	const sources = new Map()
 	for (const path of git(['ls-files', '-z']).split('\0')) {
-		if (path && isChecked(path) && existsSync(path)) sources.set(path, readFileSync(path, 'utf8'))
+		if (path && isChecked(path) && lstatSync(path, { throwIfNoEntry: false })?.isFile()) sources.set(path, readFileSync(path, 'utf8'))
 	}
 	return sources
 }

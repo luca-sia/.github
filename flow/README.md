@@ -56,3 +56,5 @@ The settings of a pull request check are read from its base. The check looks at 
 Labels people set: `semver:minor`, `semver:major`, `do-not-merge` (holds), `keep-branch` (keeps the branch after close), `keep-copy` (allows one explained copy).
 
 A repository that already tags its own versions does not call this on push.
+
+A repository with `modulesFile` gets module labels but no version tags from this flow, it releases its modules itself.

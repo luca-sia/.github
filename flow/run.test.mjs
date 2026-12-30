@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addedLines, areaOf, bump, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults } from './run.mjs'
+import { addedLines, areaOf, bump, check, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults } from './run.mjs'
 
 const config = { ...loadConfig('/nonexistent'), apps: [{ prefix: 'apps/web/', app: 'ls-mk' }], queueLabels: ['merge-train'] }
 const pr = (over = {}) => ({
@@ -201,4 +201,16 @@ test('keep-branch on any closed pull request of that commit keeps the branch', a
 	const { gone, remove } = remover()
 	await sweep({ gh, config, defaultBranch: 'main', remove })
 	assert.deepEqual(gone, [])
+})
+
+test('a kept transfer branch stays, and a fork without write access still gets its findings', async () => {
+	const { gone, remove } = remover()
+	const kept = withDefaults({ keepBranches: ['LV-12-fix-it-transfer'] })
+	await closed(pr({ number: 5 }), { gh: fake({ calls: refs('h', 'signed') }), config: kept, defaultBranch: 'main', remove, spent })
+	assert.deepEqual(gone, ['LV-12-fix-it@h'])
+	const readOnly = fake({ calls: { '/pulls/5': { ...pr({ number: 5 }), state: 'open', draft: true } }, lists: { '/pulls/5/files': [{ filename: 'apps/x/a.ts' }] } })
+	const call = readOnly.call
+	readOnly.call = (method, ...rest) => (method === 'GET' ? call(method, ...rest) : Promise.reject(new Error('403')))
+	const { problems } = await check(5, { gh: readOnly, config })
+	assert.ok(problems.some((p) => p.includes('draft')))
 })
