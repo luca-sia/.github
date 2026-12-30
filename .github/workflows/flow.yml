@@ -1,0 +1,54 @@
+name: Flow
+
+# The idea to done flow for every Lucasia repository. A caller runs this on
+# pull_request, on push to its default branch and on a nightly schedule.
+# Its own settings live in .github/flow.json.
+on:
+  workflow_call:
+    inputs:
+      flow-ref:
+        description: Commit of luca-sia/.github to run the flow module from
+        type: string
+        required: true
+
+jobs:
+  flow:
+    name: flow
+    runs-on: [self-hosted, lucasia-ci]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A check reads the head of the pull request, whose line numbers the diff uses.
+          # A closed one reads the default branch, with history to compare a transfer branch.
+          ref: >-
+            ${{ github.event.action == 'closed' && github.event.repository.default_branch
+            || github.event.pull_request.head.sha || '' }}
+          clean: true
+          # Expressions treat 0 as false, so these are strings.
+          fetch-depth: ${{ (github.event_name == 'push' || github.event_name == 'schedule' || github.event.action == 'closed') && '0' || '1' }}
+          # Only the steps that write refs keep the token. A check runs no git write.
+          persist-credentials: ${{ github.event_name != 'pull_request' || github.event.action == 'closed' }}
+      - name: Checkout the shared flow
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: luca-sia/.github
+          ref: ${{ inputs.flow-ref }}
+          path: .flow-tools
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run the flow step
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FLOW_ENFORCE: ${{ vars.FLOW_ENFORCE }}
+          COMMAND: >-
+            ${{ github.event_name == 'schedule' && 'sweep'
+            || github.event_name == 'push' && 'tags'
+            || github.event.action == 'closed' && 'closed'
+            || 'check' }}
+        run: node .flow-tools/flow/run.mjs "$COMMAND"
