@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addedLines, areaOf, bump, check, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults } from './run.mjs'
+import { addedLines, areaOf, bump, check, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults, blockingProblems, enforces } from './run.mjs'
 
 const config = { ...loadConfig('/nonexistent'), apps: [{ prefix: 'apps/web/', app: 'ls-mk' }], queueLabels: ['merge-train'] }
 const pr = (over = {}) => ({
@@ -213,4 +213,21 @@ test('a kept transfer branch stays, and a fork without write access still gets i
 	readOnly.call = (method, ...rest) => (method === 'GET' ? call(method, ...rest) : Promise.reject(new Error('403')))
 	const { problems } = await check(5, { gh: readOnly, config })
 	assert.ok(problems.some((p) => p.includes('draft')))
+})
+
+test('a time blocks only the pull requests opened from then on', () => {
+	const since = '2026-12-31T14:00:00Z'
+	assert.equal(enforces(since, '2026-12-31T13:59:59Z'), false)
+	assert.equal(enforces(since, '2026-12-31T14:00:00Z'), true)
+	assert.equal(enforces('on', '2020-01-01T00:00:00Z'), true)
+	for (const off of [undefined, '', 'off', 'yes', '2026-12-31']) assert.equal(enforces(off, '2030-01-01T00:00:00Z'), false)
+})
+
+test('a step a caller only warns about never fails the check', () => {
+	const found = flowProblems(pr({ auto_merge: null, body: '', draft: true }), withDefaults({}))
+	assert.equal(found.length, 3)
+	const left = blockingProblems(found, withDefaults({ warnOnly: ['auto-merge', 'closes'] }))
+	assert.equal(left.length, 1)
+	assert.match(left[0], /draft/)
+	assert.deepEqual(blockingProblems(found, withDefaults({})), found)
 })

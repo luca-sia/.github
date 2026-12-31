@@ -9,7 +9,8 @@
  *   tags    after a merge: give every changed component its next semver tag
  *
  * A caller describes itself in .github/flow.json. Nothing blocks until the
- * repository variable FLOW_ENFORCE is on.
+ * repository variable FLOW_ENFORCE is on, or holds a UTC time, which blocks
+ * only the pull requests opened from then on.
  */
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
@@ -40,6 +41,7 @@ export function withDefaults(config) {
 		baselines: {},
 		queueLabels: [],
 		exemptBranches: [],
+		warnOnly: [],
 		...config,
 		keepBranches: [...KEEP, ...(config.keepBranches ?? [])],
 	}
@@ -216,6 +218,22 @@ export function flowProblems(pr, config) {
 		problems.push('Auto merge is off. Turn it on (CS-26).')
 	}
 	return problems
+}
+
+// The steps a caller may keep as warnings, by the words their finding starts with.
+const SOFT = { 'auto-merge': 'Auto merge is off.', closes: 'The description does not say' }
+const SINCE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/
+
+/** FLOW_ENFORCE is "on" for every pull request, or a UTC time for those opened from then on. */
+export function enforces(setting, createdAt) {
+	if (setting === 'on') return true
+	return SINCE.test(setting ?? '') && Date.parse(createdAt) >= Date.parse(setting)
+}
+
+/** The findings that fail the check: all of them but the steps the caller only warns about. */
+export function blockingProblems(problems, config) {
+	const soft = config.warnOnly.map((step) => SOFT[step]).filter(Boolean)
+	return problems.filter((p) => !soft.some((start) => p.startsWith(start)))
 }
 
 export function api({ token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPOSITORY, base = process.env.GITHUB_API_URL ?? 'https://api.github.com', send = fetch } = {}) {
@@ -448,16 +466,18 @@ export async function main([command] = process.argv.slice(2), env = process.env)
 	const event = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')) : {}
 	const enforce = env.FLOW_ENFORCE === 'on'
 	if (command === 'check') {
+		const enforceThis = enforces(env.FLOW_ENFORCE, event.pull_request?.created_at)
 		try {
 			const base = event.pull_request.base.sha
 			const config = withDefaults((await fileAt(gh, '.github/flow.json', base)) ?? {})
 			const modules = config.modulesFile ? await fileAt(gh, config.modulesFile, base) : null
 			const { problems, labels } = await check(event.pull_request.number, { gh, config, modules, sources: readSources() })
 			report([`Flow tags: ${labels.join(', ') || 'none'}`, ...(problems.length ? problems.map((p) => `- ${p}`) : ['Flow: every step taken.'])])
-			if (problems.length && !enforce) console.log('::warning::Flow steps are missing. This blocks once FLOW_ENFORCE is on.')
-			return problems.length && enforce ? 1 : 0
+			const blocked = enforceThis && blockingProblems(problems, config).length > 0
+			if (problems.length && !blocked) console.log('::warning::Flow steps are missing. They do not block this pull request.')
+			return blocked ? 1 : 0
 		} catch (error) {
-			if (enforce) throw error
+			if (enforceThis) throw error
 			console.log(`::warning::The flow check could not run: ${error.message}`)
 			return 0
 		}
