@@ -7,7 +7,15 @@
 - Nightly it removes branches that hold nothing and lists those without a pull request.
 - On a push to the default branch it gives every changed component its next `<component>-vX.Y.Z` tag.
 
-Nothing blocks until the repository variable `FLOW_ENFORCE` is `on`. Turn it on once the open pull requests pass.
+Nothing blocks until the repository variable `FLOW_ENFORCE` is set:
+
+| Value | Blocks |
+| --- | --- |
+| a UTC time, for example `2026-12-31T14:00:00Z` | pull requests opened from then on |
+| `on` | every pull request, and a nightly sweep that finds stray branches |
+| anything else, or unset | nothing |
+
+A failed check stops a merge only where `flow / flow` is a required status check.
 
 ## Caller
 
@@ -48,6 +56,7 @@ All keys are optional.
 | `exemptBranches` | generated branches that need no ticket | none |
 | `keepBranches` | more branches never removed | long lived names |
 | `queueLabels` | labels that stand in for auto merge, for example `merge-train` | none |
+| `warnOnly` | steps that are named but never fail the check: `auto-merge` (where a review gate turns it on after approval), `closes` (the `Closes LV-n` line) | none |
 
 The settings of a pull request check are read from its base. The check looks at the form of the ticket id only, not at the ticket on the board. Version tags need squash merges, whose subject ends `(#N)`.
 
