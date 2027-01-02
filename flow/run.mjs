@@ -236,17 +236,46 @@ export function blockingProblems(problems, config) {
 	return problems.filter((p) => !soft.some((start) => p.startsWith(start)))
 }
 
-export function api({ token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPOSITORY, base = process.env.GITHUB_API_URL ?? 'https://api.github.com', send = fetch } = {}) {
+const RETRY_DELAYS = [500, 1000, 2000]
+const DROPPED = ['fetch failed', 'other side closed', 'UND_ERR_SOCKET', 'ECONNRESET', 'ETIMEDOUT']
+
+function dropped(error) {
+	const seen = new Set()
+	const walk = (value) => {
+		if (!value || typeof value !== 'object' || seen.has(value)) return false
+		seen.add(value)
+		const text = [value.name, value.code, value.message].filter(Boolean).join(' ').toLowerCase()
+		if (DROPPED.some((token) => text.includes(token.toLowerCase()))) return true
+		return walk(value.cause)
+	}
+	return walk(error)
+}
+
+export function api({ token = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_REPOSITORY, base = process.env.GITHUB_API_URL ?? 'https://api.github.com', send = fetch, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
 	const call = async (method, path, body) => {
-		const res = await send(`${base}/repos/${repo}${path}`, {
-			method,
-			headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
-			...(body ? { body: JSON.stringify(body) } : {}),
-			signal: AbortSignal.timeout(30_000),
-		})
-		if (res.status === 404 && method !== 'POST') return null
-		if (!res.ok) throw new Error(`GitHub said ${res.status} on ${method} ${path.split('?')[0]}`)
-		return res.status === 204 ? {} : res.json()
+		const url = `${base}/repos/${repo}${path}`
+		const headers = { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }
+		const init = { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }
+		const write = method !== 'GET' && method !== 'HEAD'
+		for (let attempt = 0; ; attempt++) {
+			let res
+			try {
+				res = await send(url, { ...init, signal: AbortSignal.timeout(30_000) })
+			} catch (error) {
+				if (attempt < RETRY_DELAYS.length && dropped(error)) {
+					await sleep(RETRY_DELAYS[attempt])
+					continue
+				}
+				throw error
+			}
+			if (!write && res.status >= 500 && res.status <= 599 && attempt < RETRY_DELAYS.length) {
+				await sleep(RETRY_DELAYS[attempt])
+				continue
+			}
+			if (res.status === 404 && method !== 'POST') return null
+			if (!res.ok) throw new Error(`GitHub said ${res.status} on ${method} ${path.split('?')[0]}`)
+			return res.status === 204 ? {} : res.json()
+		}
 	}
 	const list = async (path) => {
 		const rows = []
