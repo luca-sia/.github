@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addedLines, areaOf, bump, check, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults, blockingProblems, enforces } from './run.mjs'
+import { addedLines, api, areaOf, bump, check, closed, componentsOf, flowProblems, latestVersion, loadConfig, newCopies, nextVersion, releaseTags, removeBranch, sweep, tagLabels, isExempt, transferSpent, withDefaults, blockingProblems, enforces } from './run.mjs'
 
 const config = { ...loadConfig('/nonexistent'), apps: [{ prefix: 'apps/web/', app: 'ls-mk' }], queueLabels: ['merge-train'] }
 const pr = (over = {}) => ({
@@ -230,4 +230,149 @@ test('a step a caller only warns about never fails the check', () => {
 	assert.equal(left.length, 1)
 	assert.match(left[0], /draft/)
 	assert.deepEqual(blockingProblems(found, withDefaults({})), found)
+})
+
+const answer = (status, body = {}) => ({ status, ok: status >= 200 && status < 300, json: async () => body })
+
+test('a dropped connection is retried with backoff, then succeeds', async () => {
+	for (const failure of [
+		() => new Error('fetch failed'),
+		() => new Error('other side closed'),
+		() => Object.assign(new Error('socket'), { code: 'UND_ERR_SOCKET' }),
+		() => Object.assign(new Error('reset'), { code: 'ECONNRESET' }),
+		() => Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }),
+		() => new Error('fetch failed', { cause: { code: 'UND_ERR_SOCKET', message: 'other side closed' } }),
+	]) {
+		let attempts = 0
+		const sleeps = []
+		const gh = api({
+			repo: 'o/r',
+			token: 't',
+			send: async () => {
+				if (attempts++ < 2) throw failure()
+				return answer(200, { ok: true })
+			},
+			sleep: async (ms) => sleeps.push(ms),
+		})
+		assert.deepEqual(await gh.call('GET', '/pulls/1'), { ok: true })
+		assert.equal(attempts, 3)
+		assert.deepEqual(sleeps, [500, 1000])
+	}
+})
+
+test('a GET is retried on 5xx up to three times, with 500 ms, 1 s and 2 s backoff', async () => {
+	let attempts = 0
+	const sleeps = []
+	const gh = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			attempts++
+			return answer(attempts < 4 ? 503 : 200, { ok: true })
+		},
+		sleep: async (ms) => sleeps.push(ms),
+	})
+	assert.deepEqual(await gh.call('GET', '/pulls/1'), { ok: true })
+	assert.equal(attempts, 4)
+	assert.deepEqual(sleeps, [500, 1000, 2000])
+})
+
+test('a GET that stays failed fails as before after three retries', async () => {
+	let attempts = 0
+	const sleeps = []
+	const gh = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			attempts++
+			return answer(502)
+		},
+		sleep: async (ms) => sleeps.push(ms),
+	})
+	await assert.rejects(() => gh.call('GET', '/pulls/1?x=1'), /GitHub said 502 on GET \/pulls\/1$/)
+	assert.equal(attempts, 4)
+	assert.deepEqual(sleeps, [500, 1000, 2000])
+})
+
+test('4xx is never retried', async () => {
+	let attempts = 0
+	const sleeps = []
+	const gh = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			attempts++
+			return answer(403)
+		},
+		sleep: async (ms) => sleeps.push(ms),
+	})
+	await assert.rejects(() => gh.call('GET', '/pulls/1'), /GitHub said 403 on GET \/pulls\/1$/)
+	assert.equal(attempts, 1)
+	assert.deepEqual(sleeps, [])
+
+	let notFound = 0
+	const missing = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			notFound++
+			return answer(404)
+		},
+		sleep: async () => {},
+	})
+	assert.equal(await missing.call('GET', '/contents/x'), null)
+	assert.equal(notFound, 1)
+})
+
+test('a write that got a response is never retried', async () => {
+	for (const [method, status] of [['POST', 500], ['POST', 503], ['DELETE', 502], ['PATCH', 500]]) {
+		let attempts = 0
+		const sleeps = []
+		const gh = api({
+			repo: 'o/r',
+			token: 't',
+			send: async () => {
+				attempts++
+				return answer(status)
+			},
+			sleep: async (ms) => sleeps.push(ms),
+		})
+		await assert.rejects(() => gh.call(method, '/issues/1/labels', { labels: ['x'] }), new RegExp(`GitHub said ${status} on ${method}`))
+		assert.equal(attempts, 1)
+		assert.deepEqual(sleeps, [])
+	}
+})
+
+test('a write with no response at all is retried', async () => {
+	let attempts = 0
+	const sleeps = []
+	const gh = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			if (attempts++ === 0) throw Object.assign(new Error('reset'), { code: 'ECONNRESET' })
+			return answer(201, { ok: true })
+		},
+		sleep: async (ms) => sleeps.push(ms),
+	})
+	assert.deepEqual(await gh.call('POST', '/issues/1/labels', { labels: ['x'] }), { ok: true })
+	assert.equal(attempts, 2)
+	assert.deepEqual(sleeps, [500])
+})
+
+test('an error that is not a dropped connection is not retried', async () => {
+	let attempts = 0
+	const sleeps = []
+	const gh = api({
+		repo: 'o/r',
+		token: 't',
+		send: async () => {
+			attempts++
+			throw new Error('something else')
+		},
+		sleep: async (ms) => sleeps.push(ms),
+	})
+	await assert.rejects(() => gh.call('GET', '/pulls/1'), /something else/)
+	assert.equal(attempts, 1)
+	assert.deepEqual(sleeps, [])
 })
